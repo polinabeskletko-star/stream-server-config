@@ -16,12 +16,15 @@ hold the announcement rather than treating the channel as offline.
    canonical channel handles. The configure command writes a root-only JSON
    file; the client secrets are entered with echo disabled, never in shell args.
    `/root/youtube-venv/bin/python install.py configure --youtube CHANNEL --twitch LOGIN --kick SLUG`
-   Then repeat the same command with `--twitch-credentials` and
+   If all platforms always broadcast together, optionally enable YouTube only:
+   `/root/youtube-venv/bin/python install.py configure --platforms youtube --youtube CHANNEL`.
+   No Twitch or Kick authentication is needed in this mode; those platforms are not queried.
+   For the three-platform mode, repeat the configure command with `--twitch-credentials` and
    `--kick-credentials` to enter the platform app credentials.
 3. Probe only (no Telegram or stream changes):
    `/root/youtube-venv/bin/python monitor.py probe`
    Any missing authentication, wrong channel, or unexpected API result is
-   `null` (unknown), not offline. All three API responses must be verified.
+   `null` (unknown), not offline. All enabled API responses must be verified.
 4. Wait until the existing stream is finished, BRB expired, and the Telegram
    announcement removed. Install only after every platform and Moblin report
    offline: `/root/youtube-venv/bin/python install.py install`.
