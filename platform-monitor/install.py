@@ -28,7 +28,10 @@ def config_command(args):
     cfg = {}
     if monitor.CONFIG.exists():
         cfg = json.loads(monitor.CONFIG.read_text())
-    cfg.update(youtube_handle=args.youtube, twitch_login=args.twitch, kick_slug=args.kick)
+    cfg["platforms"] = args.platforms
+    for name, value in (("youtube_handle", args.youtube), ("twitch_login", args.twitch), ("kick_slug", args.kick)):
+        if value:
+            cfg[name] = value
     for platform in ("twitch", "kick"):
         if getattr(args, platform + "_credentials"):
             cfg[platform+"_client_id"] = input(platform+" client ID: ").strip()
@@ -53,7 +56,7 @@ def idle():
     config = json.loads(monitor.CONFIG.read_text())
     statuses = monitor.poll(monitor.Sources(config), probe_only=True)
     if not all(v is False for v in statuses.values()):
-        raise RuntimeError("All four sources must be confirmed offline before installation.")
+        raise RuntimeError("All enabled sources must be confirmed offline before installation.")
 
 
 def rollback():
@@ -130,6 +133,8 @@ def main():
         raise RuntimeError("Run on the streaming server as root.")
     p = argparse.ArgumentParser()
     p.add_argument("command", choices=["configure", "install", "rollback"])
+    p.add_argument("--platforms", nargs="+", choices=["youtube", "twitch", "kick"],
+                   default=["youtube", "twitch", "kick"])
     p.add_argument("--youtube")
     p.add_argument("--twitch")
     p.add_argument("--kick")
@@ -137,8 +142,11 @@ def main():
     p.add_argument("--kick-credentials", action="store_true")
     args = p.parse_args()
     if args.command == "configure":
-        if not all((args.youtube, args.twitch, args.kick)):
-            p.error("All three channel handles are required.")
+        names = {"youtube": args.youtube, "twitch": args.twitch, "kick": args.kick}
+        if not all(names[name] for name in args.platforms):
+            p.error("A channel handle is required for each enabled platform.")
+        if (args.twitch_credentials and "twitch" not in args.platforms) or (args.kick_credentials and "kick" not in args.platforms):
+            p.error("Cannot configure credentials for a disabled platform.")
         config_command(args)
     elif args.command == "install":
         install()
