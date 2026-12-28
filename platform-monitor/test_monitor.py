@@ -81,6 +81,14 @@ class PlatformTests(unittest.TestCase):
             "items":[{"snippet":{"channelId":"UC123"},"status":{"lifeCycleStatus":l,"privacyStatus":p}}
                      for l,p in statuses]}
         return yt
+    def test_youtube_only_never_queries_other_platforms(self):
+        sources=monitor.Sources({"platforms":["youtube"],"youtube_handle":"@streamer"})
+        sources.youtube.live=Mock(return_value=False)
+        self.assertEqual(sources.statuses(),{"youtube":False})
+        history={}
+        for t in (0,60,120,180):
+            action,history=monitor.decide({"youtube":False,"moblin":False},"123",history,t)
+        self.assertEqual(action,"end")
     def test_youtube_public_only(self):
         self.assertTrue(self.youtube([("live","public")]).live())
         self.assertFalse(self.youtube([("live","unlisted"),("testing","public")]).live())
