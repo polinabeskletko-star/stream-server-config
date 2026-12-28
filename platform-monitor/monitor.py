@@ -232,22 +232,27 @@ class YouTube:
 class Sources:
     def __init__(self, config):
         self.config = config
+        platforms = config.get("platforms", ["youtube", "twitch", "kick"])
+        if not isinstance(platforms, list) or not platforms or not set(platforms) <= {"youtube", "twitch", "kick"}:
+            raise ValueError("Explicit enabled platform list required")
+        self.platforms = tuple(dict.fromkeys(platforms))
         self.youtube = YouTube(config["youtube_handle"], config.get("youtube_token", "/root/youtube-token.json"),
-                               config.get("youtube_channel_id"))
+                               config.get("youtube_channel_id")) if "youtube" in platforms else None
         self.twitch = self.kick = None
-        if config.get("twitch_client_id") and config.get("twitch_client_secret"):
+        if "twitch" in platforms and config.get("twitch_client_id") and config.get("twitch_client_secret"):
             self.twitch = PlatformOAuth("https://id.twitch.tv/oauth2/token",
                                         config["twitch_client_id"], config["twitch_client_secret"])
-        if config.get("kick_client_id") and config.get("kick_client_secret"):
+        if "kick" in platforms and config.get("kick_client_id") and config.get("kick_client_secret"):
             self.kick = PlatformOAuth("https://id.kick.com/oauth/token",
                                       config["kick_client_id"], config["kick_client_secret"])
 
     def statuses(self):
-        calls = {"youtube": self.youtube.live,
+        calls = {"youtube": lambda: self.youtube.live(),
                  "twitch": lambda: twitch_status(self.twitch, self.config["twitch_login"]) if self.twitch else None,
                  "kick": lambda: kick_status(self.kick, self.config["kick_slug"]) if self.kick else None}
         outcomes = {}
-        for name, fn in calls.items():
+        for name in self.platforms:
+            fn = calls[name]
             try:
                 outcomes[name] = fn()
             except Exception as error:
@@ -298,7 +303,10 @@ def local_event(start):
             atomic_json(HISTORY, {})
             if message_id():
                 return 0
-            return 0 if run_sender(START) and message_id() else 1
+            if run_sender(START) and message_id():
+                LOG.info("Telegram live notification sent and ID saved (Moblin)")
+                return 0
+            return 1
         LOCAL.unlink(missing_ok=True)
         # Keep ID until all configured platforms have been confirmed offline.
         atomic_json(HISTORY, {})
